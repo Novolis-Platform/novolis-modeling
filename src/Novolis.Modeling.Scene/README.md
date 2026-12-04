@@ -14,7 +14,7 @@ Mesh-first 3D scene graph for editing and rendering pipelines. Typed nodes, stag
 dotnet add package Novolis.Modeling.Scene
 ```
 
-**Prerequisites:** [.NET 10 SDK](https://dotnet.microsoft.com/download) (`net10.0`). References `Novolis.Math.Geometry`.
+**Prerequisites:** [.NET 11 SDK](https://dotnet.microsoft.com/download) (`net11.0`). References `Novolis.Math.Geometry`.
 
 ## Quick start
 
