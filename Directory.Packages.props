@@ -7,7 +7,7 @@
     <PackageVersion Include="Microsoft.SourceLink.GitHub" Version="11.0.100" />
     <PackageVersion Include="TUnit" Version="1.75.0" />
     <PackageVersion Include="AssimpNet" Version="4.1.0" />
-    <PackageVersion Include="Novolis.Math.Geometry" Version="2026.1.*" />
+    <PackageVersion Include="Novolis.Math.Geometry" Version="2027.0.*" />
   </ItemGroup>
 </Project>
 

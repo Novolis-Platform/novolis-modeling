@@ -1,7 +1,7 @@
 # Release
 
 `novolis-modeling` publishes its packable `Novolis.*` projects to GitHub Packages
-using the Novolis CalVer scheme (`2026.1.*`). The merge workflow publishes
+using the Novolis CalVer scheme (`2027.0.*`). The merge workflow publishes
 after a direct push to `main`.
 
 Packages:
