@@ -14,133 +14,19 @@ public static class MeshStackEvaluator
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(worlds);
 
-        var baseMeshes = new Dictionary<Guid, EditableMesh>();
-        foreach (var meshNode in document.Nodes.OfType<MeshNode>())
-        {
-            if (!meshNode.Visible)
-                continue;
-            baseMeshes[meshNode.Id] = PrimitiveMesher.Tessellate(meshNode);
-        }
-
+        var baseMeshes = MeshStackBaseMeshes.BuildVisible(document);
         var results = new List<EvaluatedMesh>();
         var consumedAsOperand = new HashSet<Guid>();
 
-        foreach (var gen in document.Nodes.OfType<GeneratorNode>().Where(g => g.Visible))
-        {
-            switch (gen.Generator)
-            {
-                case GeneratorKind.Cloner:
-                {
-                    if (gen.SourceId is not { } sid || !baseMeshes.TryGetValue(sid, out var source))
-                        break;
-                    worlds.TryGetValue(sid, out var srcWorld);
-                    var offset = new Vector3(
-                        gen.Offset.Length > 0 ? gen.Offset[0] : 0,
-                        gen.Offset.Length > 1 ? gen.Offset[1] : 0,
-                        gen.Offset.Length > 2 ? gen.Offset[2] : 0);
-                    for (var i = 0; i < System.Math.Max(1, gen.Count); i++)
-                    {
-                        var instance = source.Clone();
-                        var world = Matrix4x4.CreateTranslation(offset * i) * srcWorld;
-                        results.Add(EvaluatedMesh.FromEditable(
-                            gen.Id,
-                            instance,
-                            world,
-                            options,
-                            MaterialSlotsFor(document, sid, instance.TriangleCount, options)));
-                    }
+        MeshStackGeneratorDispatch.EvaluateVisibleGenerators(
+            document, worlds, baseMeshes, options, results, consumedAsOperand);
+        MeshStackResidualMeshes.AppendUnconsumedBaseMeshes(
+            document, worlds, baseMeshes, options, results, consumedAsOperand);
 
-                    consumedAsOperand.Add(sid);
-                    break;
-                }
-                case GeneratorKind.Symmetry:
-                {
-                    if (gen.SourceId is not { } sid || !baseMeshes.TryGetValue(sid, out var source))
-                        break;
-                    worlds.TryGetValue(sid, out var srcWorld);
-                    results.Add(EvaluatedMesh.FromEditable(
-                        gen.Id,
-                        source.Clone(),
-                        srcWorld,
-                        options,
-                        MaterialSlotsFor(document, sid, source.TriangleCount, options)));
-                    var mirror = gen.Axis.ToLowerInvariant() switch
-                    {
-                        "y" => Matrix4x4.CreateScale(1, -1, 1),
-                        "z" => Matrix4x4.CreateScale(1, 1, -1),
-                        _ => Matrix4x4.CreateScale(-1, 1, 1),
-                    };
-                    var mirrored = source.Clone();
-                    results.Add(EvaluatedMesh.FromEditable(
-                        gen.Id,
-                        mirrored,
-                        mirror * srcWorld,
-                        options,
-                        MaterialSlotsFor(document, sid, mirrored.TriangleCount, options)));
-                    consumedAsOperand.Add(sid);
-                    break;
-                }
-                case GeneratorKind.Boole:
-                {
-                    var targetId = gen.TargetId ?? gen.SourceId;
-                    var cutterId = gen.CutterId;
-                    if (targetId is null || cutterId is null)
-                        break;
-                    if (!baseMeshes.TryGetValue(targetId.Value, out var target)
-                        || !baseMeshes.TryGetValue(cutterId.Value, out var cutter))
-                        break;
-
-                    worlds.TryGetValue(targetId.Value, out var tw);
-                    worlds.TryGetValue(cutterId.Value, out var cw);
-                    var left = target.Clone();
-                    left.Transform(tw);
-                    var right = cutter.Clone();
-                    right.Transform(cw);
-                    var kind = gen.BooleanKind switch
-                    {
-                        BooleanKind.Union => MeshBooleanKind.Union,
-                        BooleanKind.Intersection => MeshBooleanKind.Intersection,
-                        _ => MeshBooleanKind.Difference,
-                    };
-                    var result = MeshBoolean.Apply(left, right, kind);
-                    results.Add(EvaluatedMesh.FromEditable(
-                        gen.Id,
-                        result,
-                        Matrix4x4.Identity,
-                        options,
-                        MaterialSlotsFor(document, targetId.Value, result.TriangleCount, options)));
-                    consumedAsOperand.Add(targetId.Value);
-                    consumedAsOperand.Add(cutterId.Value);
-                    break;
-                }
-            }
-        }
-
-        // Modifier stacks: start from input mesh (or base), apply chain by InputId depth-first.
-        foreach (var meshId in baseMeshes.Keys)
-        {
-            if (consumedAsOperand.Contains(meshId))
-                continue;
-
-            var stack = CollectModifierStack(document, meshId);
-            var work = baseMeshes[meshId].Clone();
-            foreach (var mod in stack)
-                work = ApplyModifier(work, mod);
-
-            worlds.TryGetValue(meshId, out var world);
-            results.Add(EvaluatedMesh.FromEditable(
-                meshId,
-                work,
-                world,
-                options,
-                MaterialSlotsFor(document, meshId, work.TriangleCount, options)));
-        }
-
-        // Orphan modifiers whose InputId is a generator result are skipped in v1.
         return results;
     }
 
-    private static List<ModifierNode> CollectModifierStack(SceneDocument document, Guid meshId)
+    internal static List<ModifierNode> CollectModifierStack(SceneDocument document, Guid meshId)
     {
         // Modifiers that point at this mesh, ordered by Levels ascending as a simple stack order.
         return document.Nodes.OfType<ModifierNode>()
@@ -149,7 +35,7 @@ public static class MeshStackEvaluator
             .ToList();
     }
 
-    private static EditableMesh ApplyModifier(EditableMesh mesh, ModifierNode mod) =>
+    internal static EditableMesh ApplyModifier(EditableMesh mesh, ModifierNode mod) =>
         mod.Modifier switch
         {
             ModifierKind.Weld => MeshWeld.Apply(mesh, new WeldOptions(mod.Tolerance)),
@@ -170,7 +56,7 @@ public static class MeshStackEvaluator
             _ => mesh.Clone(),
         };
 
-    private static int[]? MaterialSlotsFor(
+    internal static int[]? MaterialSlotsFor(
         SceneDocument document,
         Guid sourceId,
         int triangleCount,
