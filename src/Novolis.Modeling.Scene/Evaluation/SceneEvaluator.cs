@@ -75,9 +75,15 @@ public sealed class SceneEvaluator
         if (!meshChanged && !lookChanged)
             return _cache;
 
-        if (meshChanged)
+        if (meshChanged || lookChanged)
         {
             _worlds = BuildWorldMatrices(_document);
+            SceneSplineFollow.Apply(_document, _worlds);
+            _worlds = BuildWorldMatrices(_document);
+        }
+
+        if (meshChanged)
+        {
             _meshNodes = EvaluateNodes<MeshNode>(_document, _worlds);
             _evaluatedMeshes = MeshStackEvaluator.EvaluateDocument(
                 _document,
@@ -117,7 +123,7 @@ public sealed class SceneEvaluator
         foreach (var node in document.Nodes)
         {
             if (node is not TNode ||
-                !node.Visible ||
+                !document.IsEffectivelyVisible(node) ||
                 !worlds.TryGetValue(node.Id, out var world))
             {
                 continue;

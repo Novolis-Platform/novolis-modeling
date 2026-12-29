@@ -30,7 +30,7 @@ public static class MeshStackEvaluator
     {
         // Modifiers that point at this mesh, ordered by Levels ascending as a simple stack order.
         return document.Nodes.OfType<ModifierNode>()
-            .Where(m => m.Visible && m.InputId == meshId)
+            .Where(m => document.IsEffectivelyVisible(m) && m.InputId == meshId)
             .OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
     }

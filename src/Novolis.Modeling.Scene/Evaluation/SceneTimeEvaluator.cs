@@ -93,6 +93,9 @@ public static class SceneTimeEvaluator
             case "roughness" when node is MaterialNode material && key.Scalar is float roughness:
                 material.Roughness = roughness;
                 break;
+            case "follow" when key.Scalar is float follow:
+                node.FollowOffset = System.Math.Clamp(follow, 0f, 1f);
+                break;
         }
     }
 }

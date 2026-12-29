@@ -55,6 +55,7 @@ public static class SceneCadRefresh
 
         if (existing.ActiveCameraId is Guid cameraId && merged.Find(cameraId) is CameraNode)
             merged.ActiveCameraId = cameraId;
+        SceneKindFolders.Apply(merged);
         merged.SchemaVersion = SceneSchemaMigration.CurrentSchemaVersion;
         merged.ModifiedAt = DateTimeOffset.UtcNow;
         return merged;

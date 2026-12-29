@@ -418,4 +418,58 @@ public sealed class ModelingSceneEvaluationTests
             await Assert.That(eval.Cache.EvaluatedMeshes.Count).IsGreaterThan(0);
         }
     }
+
+    [Test]
+    public async Task Cloner_RandomEffector_MovesInstances()
+    {
+        var doc = SceneDocument.CreateClonerRow();
+        var cloner = doc.Nodes.OfType<GeneratorNode>().First(g => g.Generator == GeneratorKind.Cloner);
+        doc.Nodes.Add(new EffectorNode
+        {
+            Name = "Jitter",
+            ParentId = cloner.Id,
+            Effector = EffectorKind.Random,
+            Position = [0.8f, 0.4f, 0.8f],
+            Seed = 7,
+        });
+        var eval = new SceneEvaluator();
+        eval.Bind(doc);
+        var worlds = eval.Cache.EvaluatedMeshes.Select(mesh => mesh.World.Translation).ToList();
+        await Assert.That(worlds.Count).IsGreaterThanOrEqualTo(5);
+        await Assert.That(worlds.Select(v => v.Y).Distinct().Count()).IsGreaterThan(1);
+    }
+
+    [Test]
+    public async Task SplineFollow_PlacesMeshAndCameraOnPath()
+    {
+        var doc = SceneDocument.CreateEmpty();
+        var root = doc.Roots().OfType<GroupNode>().First();
+        var spline = new SplineNode
+        {
+            Name = "Path",
+            ParentId = root.Id,
+            Points = [[0, 0, 0], [10, 0, 0]],
+        };
+        var mesh = new MeshNode
+        {
+            Name = "Follower",
+            ParentId = root.Id,
+            Primitive = MeshPrimitiveKind.Box,
+            FollowSplineId = spline.Id,
+            FollowOffset = 0.5f,
+            FollowAlign = true,
+        };
+        var camera = doc.Nodes.OfType<CameraNode>().First();
+        camera.FollowSplineId = spline.Id;
+        camera.FollowOffset = 1f;
+        camera.FollowAlign = true;
+        doc.Nodes.Add(spline);
+        doc.Nodes.Add(mesh);
+
+        var eval = new SceneEvaluator();
+        eval.Bind(doc);
+        _ = eval.Cache;
+        await Assert.That(mesh.Transform.Position[0]).IsEqualTo(5f).Within(0.01f);
+        await Assert.That(camera.Transform.Position[0]).IsEqualTo(10f).Within(0.01f);
+    }
 }
