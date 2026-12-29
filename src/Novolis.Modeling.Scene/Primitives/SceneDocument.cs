@@ -6,7 +6,7 @@ namespace Novolis.Modeling;
 public sealed class SceneDocument
 {
     public string Format { get; set; } = "novolis.scene";
-    public int SchemaVersion { get; set; } = 1;
+    public int SchemaVersion { get; set; } = 2;
     public string Name { get; set; } = "Untitled";
     public string? Generator { get; set; }
     public DateTimeOffset? CreatedAt { get; set; }
@@ -16,6 +16,9 @@ public sealed class SceneDocument
     public Guid? ActiveCameraId { get; set; }
     public Guid? SelectionId { get; set; }
     public Dictionary<string, string>? Properties { get; set; }
+    public List<SceneCadLink>? CadLinks { get; set; }
+    public List<SceneTrack>? Tracks { get; set; }
+    public float Duration { get; set; }
 
     /// <summary>Runtime mesh-edit / display state (not written to .nov3djson).</summary>
     [JsonIgnore]
