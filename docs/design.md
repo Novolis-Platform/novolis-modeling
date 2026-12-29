@@ -72,5 +72,14 @@ products author `CadDocument` and derive a `SceneDocument` through
 `Novolis.Cad.SceneBridge`. The CAD projection is one-way in this boundary;
 scene-to-CAD round-tripping is not implied.
 
+The scene is the combination document. A `.nov3djson` may link a CAD source
+(path, content stamp, entity ids), bind Visual look recipe ids with exposed
+parameter overrides, keep native meshes and dressing, and later carry scene
+tracks. Refreshing a CAD link retessellates linked nodes and preserves scene
+placement, looks, lights, cameras, and native meshes. Product ownership is
+[scene-studio-boundaries.md](../../../novolis-governance/docs/scene-studio-boundaries.md):
+4D Studio authors the scene; CAD Studio authors `.cadjson`; Asset Studio
+authors `.novmaterial.json`.
+
 Renderer conversion belongs to a renderer-owned adapter or an application
 composition root. The scene package must not contain renderer-shaped DTOs.

@@ -9,7 +9,7 @@ internal static class MeshStackBaseMeshes
         var baseMeshes = new Dictionary<Guid, EditableMesh>();
         foreach (var meshNode in document.Nodes.OfType<MeshNode>())
         {
-            if (!meshNode.Visible)
+            if (!document.IsEffectivelyVisible(meshNode))
                 continue;
             baseMeshes[meshNode.Id] = PrimitiveMesher.Tessellate(meshNode);
         }

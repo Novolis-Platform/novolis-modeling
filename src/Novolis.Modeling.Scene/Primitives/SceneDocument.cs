@@ -6,7 +6,7 @@ namespace Novolis.Modeling;
 public sealed class SceneDocument
 {
     public string Format { get; set; } = "novolis.scene";
-    public int SchemaVersion { get; set; } = 1;
+    public int SchemaVersion { get; set; } = 2;
     public string Name { get; set; } = "Untitled";
     public string? Generator { get; set; }
     public DateTimeOffset? CreatedAt { get; set; }
@@ -16,6 +16,9 @@ public sealed class SceneDocument
     public Guid? ActiveCameraId { get; set; }
     public Guid? SelectionId { get; set; }
     public Dictionary<string, string>? Properties { get; set; }
+    public List<SceneCadLink>? CadLinks { get; set; }
+    public List<SceneTrack>? Tracks { get; set; }
+    public float Duration { get; set; }
 
     /// <summary>Runtime mesh-edit / display state (not written to .nov3djson).</summary>
     [JsonIgnore]
@@ -25,6 +28,24 @@ public sealed class SceneDocument
 
     public IEnumerable<SceneNode> ChildrenOf(Guid? parentId) =>
         Nodes.Where(n => n.ParentId == parentId);
+
+    /// <summary>True when this node and every ancestor are visible.</summary>
+    public bool IsEffectivelyVisible(SceneNode node)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        var current = node;
+        for (var guard = 0; current is not null && guard < 64; guard++)
+        {
+            if (!current.Visible)
+                return false;
+            current = current.ParentId is { } parentId ? Find(parentId) : null;
+        }
+
+        return true;
+    }
+
+    public bool IsEffectivelyVisible(Guid id) =>
+        Find(id) is { } node && IsEffectivelyVisible(node);
 
     public IReadOnlyList<SceneNode> Roots() => ChildrenOf(null).ToList();
 
@@ -43,7 +64,27 @@ public sealed class SceneDocument
         return true;
     }
 
-    public static SceneDocument CreateEmpty(string name = "Untitled") => CreatePrimitiveStage(name);
+    public static SceneDocument CreateEmpty(string name = "Untitled")
+    {
+        var doc = new SceneDocument
+        {
+            Name = name,
+            CreatedAt = DateTimeOffset.UtcNow,
+            ModifiedAt = DateTimeOffset.UtcNow,
+        };
+        var root = new GroupNode { Name = "Scene" };
+        var camera = new CameraNode
+        {
+            Name = "Camera",
+            ParentId = root.Id,
+            Transform = new SceneTransform { Position = [8, 4, 10] },
+            Target = [0, 0, 0],
+        };
+        doc.Nodes.Add(root);
+        doc.Nodes.Add(camera);
+        doc.ActiveCameraId = camera.Id;
+        return doc;
+    }
 
     public static SceneDocument CreatePrimitiveStage(string name = "Primitive Stage")
     {

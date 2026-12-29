@@ -13,7 +13,7 @@ internal static class MeshStackGeneratorDispatch
         List<EvaluatedMesh> results,
         HashSet<Guid> consumedAsOperand)
     {
-        foreach (var gen in document.Nodes.OfType<GeneratorNode>().Where(g => g.Visible))
+        foreach (var gen in document.Nodes.OfType<GeneratorNode>().Where(document.IsEffectivelyVisible))
         {
             switch (gen.Generator)
             {
@@ -48,7 +48,8 @@ internal static class MeshStackGeneratorDispatch
         for (var i = 0; i < count; i++)
         {
             var instance = source.Clone();
-            var world = Matrix4x4.CreateTranslation(offset * i) * srcWorld;
+            var effect = SceneClonerEffectors.InstanceMatrix(document, gen, i, count);
+            var world = effect * Matrix4x4.CreateTranslation(offset * i) * srcWorld;
             results.Add(EvaluatedMesh.FromEditable(
                 gen.Id,
                 instance,

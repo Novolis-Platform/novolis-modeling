@@ -29,6 +29,7 @@ public static class SceneSerializer
                   ?? throw new InvalidOperationException("Failed to deserialize scene document.");
         if (!string.Equals(doc.Format, "novolis.scene", StringComparison.Ordinal))
             throw new InvalidOperationException($"Unexpected format '{doc.Format}'.");
+        SceneSchemaMigration.Apply(doc);
         return doc;
     }
 
