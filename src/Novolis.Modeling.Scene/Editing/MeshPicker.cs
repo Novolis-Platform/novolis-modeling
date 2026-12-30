@@ -16,6 +16,15 @@ public static class MeshPicker
         MeshPickHit? best = null;
         foreach (var mesh in meshes)
         {
+            var pad = mode switch
+            {
+                SceneEditMode.Point => pointPixelTolerance,
+                SceneEditMode.Edge => edgePixelTolerance,
+                _ => 0.02f,
+            };
+            if (!HitsBounds(mesh, ray, maxDistance, pad))
+                continue;
+
             var hit = mode switch
             {
                 SceneEditMode.Point => PickVertex(mesh, ray, pointPixelTolerance, maxDistance),
@@ -92,6 +101,63 @@ public static class MeshPicker
             if (best is null || along < best.Value.Distance)
                 best = new MeshPickHit(mesh.SourceId, SceneEditMode.Edge, key.Item1, key.Item2, along);
         }
+    }
+
+    private static bool HitsBounds(EvaluatedMesh mesh, Ray ray, float maxDistance, float pad)
+    {
+        var bounds = mesh.Bounds.IsEmpty ? MeshBounds.FromVertices(mesh.Vertices) : mesh.Bounds;
+        if (bounds.IsEmpty)
+            return false;
+
+        var min = new Vector3(float.PositiveInfinity);
+        var max = new Vector3(float.NegativeInfinity);
+        var localMin = bounds.Min;
+        var localMax = bounds.Max;
+        for (var i = 0; i < 8; i++)
+        {
+            var corner = new Vector3(
+                (i & 1) == 0 ? localMin.X : localMax.X,
+                (i & 2) == 0 ? localMin.Y : localMax.Y,
+                (i & 4) == 0 ? localMin.Z : localMax.Z);
+            var world = Vector3.Transform(corner, mesh.World);
+            min = Vector3.Min(min, world);
+            max = Vector3.Max(max, world);
+        }
+
+        if (pad > 0f)
+        {
+            var expand = new Vector3(pad);
+            min -= expand;
+            max += expand;
+        }
+
+        return RayHitsAabb(ray, min, max, maxDistance);
+    }
+
+    private static bool RayHitsAabb(Ray ray, Vector3 min, Vector3 max, float maxDistance)
+    {
+        var tMin = 0f;
+        var tMax = maxDistance;
+        if (!ClipAxis(ray.Position.X, ray.Direction.X, min.X, max.X, ref tMin, ref tMax)
+            || !ClipAxis(ray.Position.Y, ray.Direction.Y, min.Y, max.Y, ref tMin, ref tMax)
+            || !ClipAxis(ray.Position.Z, ray.Direction.Z, min.Z, max.Z, ref tMin, ref tMax))
+            return false;
+        return tMax >= tMin;
+    }
+
+    private static bool ClipAxis(float origin, float direction, float min, float max, ref float tMin, ref float tMax)
+    {
+        if (MathF.Abs(direction) < 1e-8f)
+            return origin >= min && origin <= max;
+
+        var inv = 1f / direction;
+        var t0 = (min - origin) * inv;
+        var t1 = (max - origin) * inv;
+        if (t0 > t1)
+            (t0, t1) = (t1, t0);
+        tMin = MathF.Max(tMin, t0);
+        tMax = MathF.Min(tMax, t1);
+        return tMax >= tMin;
     }
 
     private static MeshPickHit? PickFace(EvaluatedMesh mesh, Ray ray, float maxDistance)
