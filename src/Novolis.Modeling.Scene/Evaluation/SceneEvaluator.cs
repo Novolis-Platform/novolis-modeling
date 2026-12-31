@@ -11,8 +11,10 @@ public sealed class SceneEvaluator
     private LookCache _cache = new();
     private int _meshGeneration;
     private int _lookGeneration;
+    private int _worldGeneration;
     private int _builtMeshGeneration = -1;
     private int _builtLookGeneration = -1;
+    private int _builtWorldGeneration = -1;
     private MeshEvaluationOptions _meshOptions = MeshEvaluationOptions.Default;
     private Dictionary<Guid, Matrix4x4> _worlds = [];
     private IReadOnlyList<EvaluatedNode> _meshNodes = [];
@@ -23,11 +25,14 @@ public sealed class SceneEvaluator
 
     public LookCache Cache => EnsureBuilt();
 
-    /// <summary>Advances when mesh topology / transforms that affect mesh eval change.</summary>
+    /// <summary>Advances when mesh topology or tessellation changes.</summary>
     public int MeshGeneration => _meshGeneration;
 
     /// <summary>Advances when lights/cameras/materials change.</summary>
     public int LookGeneration => _lookGeneration;
+
+    /// <summary>Advances when node transforms change without retessellating meshes.</summary>
+    public int WorldGeneration => _worldGeneration;
 
     /// <summary>Quality and attribute policy used for the next mesh evaluation.</summary>
     public MeshEvaluationOptions MeshOptions
@@ -50,10 +55,14 @@ public sealed class SceneEvaluator
 
     public void InvalidateLook() => _lookGeneration++;
 
+    /// <summary>Rebuilds world matrices and evaluated node poses without retessellating meshes.</summary>
+    public void InvalidateWorlds() => _worldGeneration++;
+
     public void InvalidateAll()
     {
         _meshGeneration++;
         _lookGeneration++;
+        _worldGeneration++;
     }
 
     public void NotifyNodeChanged(SceneNode node)
@@ -72,10 +81,11 @@ public sealed class SceneEvaluator
 
         var meshChanged = _builtMeshGeneration != _meshGeneration;
         var lookChanged = _builtLookGeneration != _lookGeneration;
-        if (!meshChanged && !lookChanged)
+        var worldChanged = _builtWorldGeneration != _worldGeneration;
+        if (!meshChanged && !lookChanged && !worldChanged)
             return _cache;
 
-        if (meshChanged || lookChanged)
+        if (meshChanged || lookChanged || worldChanged)
         {
             _worlds = BuildWorldMatrices(_document);
             SceneSplineFollow.Apply(_document, _worlds);
@@ -90,8 +100,13 @@ public sealed class SceneEvaluator
                 _worlds,
                 _meshOptions);
         }
+        else if (worldChanged)
+        {
+            ApplyWorlds(_evaluatedMeshes, _worlds);
+            _meshNodes = EvaluateNodes<MeshNode>(_document, _worlds);
+        }
 
-        if (meshChanged || lookChanged)
+        if (meshChanged || lookChanged || worldChanged)
         {
             _lights = EvaluateNodes<LightNode>(_document, _worlds);
             _cameras = EvaluateNodes<CameraNode>(_document, _worlds);
@@ -108,10 +123,23 @@ public sealed class SceneEvaluator
             Materials = _materials,
             MeshGeneration = _meshGeneration,
             LookGeneration = _lookGeneration,
+            WorldGeneration = _worldGeneration,
         };
         _builtMeshGeneration = _meshGeneration;
         _builtLookGeneration = _lookGeneration;
+        _builtWorldGeneration = _worldGeneration;
         return _cache;
+    }
+
+    private static void ApplyWorlds(
+        IReadOnlyList<EvaluatedMesh> meshes,
+        IReadOnlyDictionary<Guid, Matrix4x4> worlds)
+    {
+        foreach (var mesh in meshes)
+        {
+            if (worlds.TryGetValue(mesh.SourceId, out var world))
+                mesh.World = world;
+        }
     }
 
     private static IReadOnlyList<EvaluatedNode> EvaluateNodes<TNode>(

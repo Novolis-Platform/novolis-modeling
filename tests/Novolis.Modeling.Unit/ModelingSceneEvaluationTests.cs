@@ -155,6 +155,27 @@ public sealed class ModelingSceneEvaluationTests
     }
 
     [Test]
+    public async Task SceneEvaluator_WorldInvalidation_ReusesMeshes()
+    {
+        var doc = SceneDocument.CreateLookSetup();
+        var eval = new SceneEvaluator();
+        eval.Bind(doc);
+        var first = eval.Cache;
+        var mesh = first.EvaluatedMeshes.First(item => item.Vertices.Length > 0);
+        var before = mesh.World;
+
+        var node = doc.Find(mesh.SourceId)!;
+        node.Transform.Position = [node.Transform.Position[0] + 2f, node.Transform.Position[1], node.Transform.Position[2]];
+        eval.InvalidateWorlds();
+        var second = eval.Cache;
+
+        await Assert.That(second.MeshGeneration).IsEqualTo(first.MeshGeneration);
+        await Assert.That(second.WorldGeneration).IsGreaterThan(first.WorldGeneration);
+        await Assert.That(second.EvaluatedMeshes).IsSameReferenceAs(first.EvaluatedMeshes);
+        await Assert.That(mesh.World).IsNotEqualTo(before);
+    }
+
+    [Test]
     public async Task MeshShaping_SubdivideExtrudeBevel()
     {
         var box = PrimitiveMesher.Box(1, 1, 1);

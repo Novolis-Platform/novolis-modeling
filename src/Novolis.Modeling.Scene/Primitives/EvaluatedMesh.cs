@@ -9,7 +9,7 @@ public sealed class EvaluatedMesh
     public required Guid SourceId { get; init; }
     public required Vector3[] Vertices { get; init; }
     public required int[] Indices { get; init; }
-    public required Matrix4x4 World { get; init; }
+    public required Matrix4x4 World { get; set; }
 
     /// <summary>Optional per-vertex unit normals.</summary>
     public Vector3[]? Normals { get; init; }

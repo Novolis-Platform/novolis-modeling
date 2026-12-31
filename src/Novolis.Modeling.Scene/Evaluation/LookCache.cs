@@ -14,4 +14,5 @@ public sealed class LookCache
     public IReadOnlyList<EvaluatedNode> Materials { get; init; } = [];
     public int MeshGeneration { get; init; }
     public int LookGeneration { get; init; }
+    public int WorldGeneration { get; init; }
 }

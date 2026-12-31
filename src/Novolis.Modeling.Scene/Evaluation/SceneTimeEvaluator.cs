@@ -18,6 +18,28 @@ public static class SceneTimeEvaluator
         }
     }
 
+    /// <summary>Which evaluator caches a time sample can dirty.</summary>
+    public static SceneTimeImpact Classify(SceneDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        var impact = SceneTimeImpact.None;
+        if (document.Tracks is not { Count: > 0 })
+            return impact;
+
+        foreach (var track in document.Tracks)
+        {
+            impact |= track.Channel.Trim().ToLowerInvariant() switch
+            {
+                "visible" => SceneTimeImpact.Mesh,
+                "intensity" or "fov" or "roughness" => SceneTimeImpact.Look,
+                "position" or "rotation" or "follow" => SceneTimeImpact.World,
+                _ => SceneTimeImpact.World,
+            };
+        }
+
+        return impact;
+    }
+
     public static float Duration(SceneDocument document)
     {
         if (document.Tracks is not { Count: > 0 })
