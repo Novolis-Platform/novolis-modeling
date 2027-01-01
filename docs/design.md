@@ -30,7 +30,7 @@ flowchart LR
 
 Owns the renderer-neutral scene document, hierarchy, transforms, mesh
 instances, materials, lights, cameras, staged evaluation, editing state,
-`.nov3djson` serialization, and the 4D `.stagejson` combination document
+`.nov3djson` serialization, and the 4D `.stage.json` combination document
 (models, environment, animation). Evaluation produces `Novolis.Math.Geometry`
 values; it does not create GPU or renderer objects.
 

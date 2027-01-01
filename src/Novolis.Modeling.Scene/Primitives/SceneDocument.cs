@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace Novolis.Modeling;
 
-/// <summary>Authoring document persisted as <c>.nov3djson</c> or a 4D <c>.stagejson</c>. A stage expresses the rendered scene.</summary>
+/// <summary>Authoring document persisted as <c>.nov3djson</c> or a 4D <c>.stage.json</c>. A stage expresses the rendered scene.</summary>
 public sealed class SceneDocument
 {
     public const string SceneFormat = "novolis.scene";

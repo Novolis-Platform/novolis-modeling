@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 
 namespace Novolis.Modeling;
 
-/// <summary>JSON load/save for <c>.nov3djson</c> and <c>.stagejson</c>.</summary>
+/// <summary>JSON load/save for <c>.nov3djson</c> and <c>.stage.json</c>.</summary>
 public static class SceneSerializer
 {
     public static readonly JsonSerializerOptions JsonOptions = new()
