@@ -130,6 +130,9 @@ public static class SceneTimeEvaluator
             case "rotation" when key.Vector is { Length: >= 3 }:
                 node.Transform.RotationDeg = [key.Vector[0], key.Vector[1], key.Vector[2]];
                 break;
+            case "scale" when key.Vector is { Length: >= 3 }:
+                node.Transform.Scale = [key.Vector[0], key.Vector[1], key.Vector[2]];
+                break;
             case "visible" when key.Scalar is float visible:
                 node.Visible = visible >= 0.5f;
                 break;
