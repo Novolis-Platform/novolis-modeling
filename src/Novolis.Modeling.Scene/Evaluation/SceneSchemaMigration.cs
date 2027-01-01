@@ -3,7 +3,7 @@ namespace Novolis.Modeling;
 /// <summary>Migrates older .nov3djson and .stagejson documents to the current schema.</summary>
 public static class SceneSchemaMigration
 {
-    public const int CurrentSchemaVersion = 3;
+    public const int CurrentSchemaVersion = 4;
 
     public static void Apply(SceneDocument document)
     {
@@ -16,12 +16,19 @@ public static class SceneSchemaMigration
 
         if (document.SchemaVersion < 3)
         {
-            document.SchemaVersion = CurrentSchemaVersion;
+            document.SchemaVersion = 3;
             if (document.IsStage)
             {
                 document.Environment ??= new StageEnvironment();
                 document.Models ??= [];
             }
+        }
+
+        if (document.SchemaVersion < 4)
+        {
+            document.SchemaVersion = CurrentSchemaVersion;
+            if (document.IsStage)
+                document.Program ??= new StageProgram();
         }
     }
 }

@@ -21,6 +21,7 @@ public sealed class ModelingSceneEvaluationTests
         await Assert.That(loadedStage.Format).IsEqualTo("novolis.stage");
         await Assert.That(loadedStage.Nodes.OfType<GroupNode>().Any(group => group.Name == "Models")).IsTrue();
         await Assert.That(loadedStage.Environment).IsNotNull();
+        await Assert.That(loadedStage.Program).IsNotNull();
 
         await Assert.ThrowsAsync<InvalidOperationException>(async () =>
         {
@@ -499,5 +500,86 @@ public sealed class ModelingSceneEvaluationTests
         _ = eval.Cache;
         await Assert.That(mesh.Transform.Position[0]).IsEqualTo(5f).Within(0.01f);
         await Assert.That(camera.Transform.Position[0]).IsEqualTo(10f).Within(0.01f);
+        await Assert.That(camera.Target[0]).IsGreaterThan(camera.Transform.Position[0]);
+    }
+
+    [Test]
+    public async Task StageProgram_CutsMulticamAndKeepsRailMoving()
+    {
+        var stage = SceneDocument.CreateStage("Dock");
+        var cameras = stage.Nodes.OfType<CameraNode>().ToList();
+        var wide = cameras[0];
+        var close = new CameraNode { Name = "Close", ParentId = wide.ParentId, Transform = new SceneTransform { Position = [2, 2, 4] } };
+        var rail = new CameraNode { Name = "Rail", ParentId = wide.ParentId, Transform = new SceneTransform { Position = [0, 2, 6] } };
+        var path = new SplineNode
+        {
+            Name = "RailPath",
+            ParentId = stage.Nodes.OfType<GroupNode>().First(group => group.Name == "Paths").Id,
+            Points = [[0, 2, 8], [10, 2, 8]],
+        };
+        rail.FollowSplineId = path.Id;
+        rail.FollowOffset = 0f;
+        rail.FollowAlign = true;
+        stage.Nodes.Add(close);
+        stage.Nodes.Add(rail);
+        stage.Nodes.Add(path);
+        stage.Tracks =
+        [
+            new SceneTrack
+            {
+                NodeId = rail.Id,
+                Channel = "follow",
+                Keys =
+                [
+                    new SceneKeyframe { Time = 0, Scalar = 0 },
+                    new SceneKeyframe { Time = 2, Scalar = 1 },
+                ],
+            },
+        ];
+        stage.Program = new StageProgram
+        {
+            Shots =
+            [
+                new StageShot { Time = 0, CameraIds = [wide.Id] },
+                new StageShot { Time = 0.5f, CameraIds = [rail.Id] },
+                new StageShot { Time = 1f, CameraIds = [wide.Id, close.Id] },
+                new StageShot { Time = 1.5f, CameraIds = [wide.Id, close.Id, rail.Id] },
+                new StageShot { Time = 2f, CameraIds = [wide.Id, close.Id, rail.Id, wide.Id] },
+            ],
+        };
+
+        var cut = StageProgramResolver.Resolve(stage, 0.1f);
+        await Assert.That(cut.Layout).IsEqualTo(StageProgramResolver.Single);
+        await Assert.That(cut.Cameras[0].Id).IsEqualTo(wide.Id);
+
+        var stack = StageProgramResolver.Resolve(stage, 1.1f);
+        await Assert.That(stack.Layout).IsEqualTo(StageProgramResolver.Stack);
+        await Assert.That(stack.Cameras.Count).IsEqualTo(2);
+
+        var triple = StageProgramResolver.Resolve(stage, 1.6f);
+        await Assert.That(triple.Layout).IsEqualTo(StageProgramResolver.Stack);
+        await Assert.That(triple.Cameras.Count).IsEqualTo(3);
+
+        var grid = StageProgramResolver.Resolve(stage, 2f);
+        await Assert.That(grid.Layout).IsEqualTo(StageProgramResolver.Grid);
+
+        SceneTimeEvaluator.Evaluate(stage, 0.5f);
+        var eval = new SceneEvaluator();
+        eval.Bind(stage);
+        _ = eval.Cache;
+        var mid = rail.Transform.Position[0];
+        SceneTimeEvaluator.Evaluate(stage, 1.5f);
+        eval.InvalidateAll();
+        _ = eval.Cache;
+        await Assert.That(rail.Transform.Position[0]).IsGreaterThan(mid);
+
+        var tiles = StageProgramResolver.Tiles(8, 6, 2, StageProgramResolver.Stack);
+        await Assert.That(tiles.Length).IsEqualTo(2);
+        await Assert.That(tiles[0].Height + tiles[1].Height).IsEqualTo(6);
+        var red = Enumerable.Repeat((byte)255, 4 * 4 * 4).Select((value, index) => index % 4 == 0 ? value : (byte)0).ToArray();
+        var blue = Enumerable.Repeat((byte)255, 4 * 4 * 4).Select((value, index) => index % 4 == 2 ? value : (byte)0).ToArray();
+        var composed = StageProgramResolver.Composite([red, blue], [(4, 4), (4, 4)], 8, 6, StageProgramResolver.Stack);
+        await Assert.That(composed[0]).IsEqualTo((byte)255);
+        await Assert.That(composed[(4 * 8) * 4 + 2]).IsEqualTo((byte)255);
     }
 }

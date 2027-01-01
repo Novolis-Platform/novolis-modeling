@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace Novolis.Modeling;
 
-/// <summary>Authoring document persisted as <c>.nov3djson</c> or a 4D <c>.stagejson</c>.</summary>
+/// <summary>Authoring document persisted as <c>.nov3djson</c> or a 4D <c>.stagejson</c>. A stage expresses the rendered scene.</summary>
 public sealed class SceneDocument
 {
     public const string SceneFormat = "novolis.scene";
@@ -24,6 +24,9 @@ public sealed class SceneDocument
     public StageEnvironment? Environment { get; set; }
     public List<SceneTrack>? Tracks { get; set; }
     public float Duration { get; set; }
+
+    /// <summary>Camera cuts and multicam layouts for the rendered scene.</summary>
+    public StageProgram? Program { get; set; }
 
     /// <summary>Runtime mesh-edit / display state (not written to disk).</summary>
     [JsonIgnore]
@@ -106,6 +109,7 @@ public sealed class SceneDocument
             ModifiedAt = DateTimeOffset.UtcNow,
             Environment = new StageEnvironment(),
             Models = [],
+            Program = new StageProgram(),
             Duration = 6f,
         };
         var root = new GroupNode { Name = "Stage" };
@@ -154,6 +158,7 @@ public sealed class SceneDocument
         document.SchemaVersion = SceneSchemaMigration.CurrentSchemaVersion;
         document.Environment ??= new StageEnvironment();
         document.Models ??= [];
+        document.Program ??= new StageProgram();
         if (document.Roots().OfType<GroupNode>().FirstOrDefault() is null)
             document.Nodes.Insert(0, new GroupNode { Name = "Stage" });
         StageFolders.Apply(document);

@@ -11,7 +11,7 @@ public sealed class SceneCombinationTests
             {"format":"novolis.scene","schemaVersion":1,"name":"Old","nodes":[{"kind":"material","id":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","name":"Steel","parentId":null,"transform":{"position":[0,0,0],"rotationDeg":[0,0,0],"scale":[1,1,1]},"visible":true,"color":[0.6,0.6,0.6],"roughness":0.3,"metallic":0.9,"coat":0,"sheen":0,"transmission":0,"ior":1.5,"alpha":1}]}
             """;
         var doc = SceneSerializer.Deserialize(json);
-        await Assert.That(doc.SchemaVersion).IsEqualTo(3);
+        await Assert.That(doc.SchemaVersion).IsEqualTo(4);
         var material = doc.Nodes.OfType<MaterialNode>().Single();
         await Assert.That(material.RecipeId).IsNull();
         await Assert.That(material.Metallic).IsEqualTo(0.9f);
