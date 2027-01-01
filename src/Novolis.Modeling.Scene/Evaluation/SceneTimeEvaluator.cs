@@ -30,7 +30,7 @@ public static class SceneTimeEvaluator
         {
             impact |= track.Channel.Trim().ToLowerInvariant() switch
             {
-                "visible" => SceneTimeImpact.Mesh,
+                "visible" or "state" => SceneTimeImpact.Mesh,
                 "intensity" or "fov" or "roughness" => SceneTimeImpact.Look,
                 "position" or "rotation" or "follow" => SceneTimeImpact.World,
                 _ => SceneTimeImpact.World,
@@ -45,6 +45,33 @@ public static class SceneTimeEvaluator
         if (document.Tracks is not { Count: > 0 })
             return 0f;
         return document.Tracks.SelectMany(track => track.Keys).Select(key => key.Time).DefaultIfEmpty(0f).Max();
+    }
+
+    /// <summary>Sample a scalar channel, or null when the track has no keys.</summary>
+    public static float? SampleScalar(SceneTrack track, float time)
+    {
+        ArgumentNullException.ThrowIfNull(track);
+        if (track.Keys.Count == 0)
+            return null;
+        var keys = track.Keys.OrderBy(key => key.Time).ToList();
+        if (time <= keys[0].Time)
+            return keys[0].Scalar;
+        if (time >= keys[^1].Time)
+            return keys[^1].Scalar;
+        for (var i = 0; i < keys.Count - 1; i++)
+        {
+            var a = keys[i];
+            var b = keys[i + 1];
+            if (time < a.Time || time > b.Time)
+                continue;
+            if (a.Scalar is not float sa || b.Scalar is not float sb)
+                return a.Scalar ?? b.Scalar;
+            var span = System.Math.Max(0.0001f, b.Time - a.Time);
+            var u = (time - a.Time) / span;
+            return sa + ((sb - sa) * u);
+        }
+
+        return keys[^1].Scalar;
     }
 
     private static void Apply(SceneNode node, SceneTrack track, float time)
@@ -117,6 +144,8 @@ public static class SceneTimeEvaluator
                 break;
             case "follow" when key.Scalar is float follow:
                 node.FollowOffset = System.Math.Clamp(follow, 0f, 1f);
+                break;
+            case "state":
                 break;
         }
     }

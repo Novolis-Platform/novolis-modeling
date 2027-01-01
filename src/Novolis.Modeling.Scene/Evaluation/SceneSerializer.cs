@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 
 namespace Novolis.Modeling;
 
-/// <summary>JSON load/save for <c>.nov3djson</c>.</summary>
+/// <summary>JSON load/save for <c>.nov3djson</c> and <c>.stagejson</c>.</summary>
 public static class SceneSerializer
 {
     public static readonly JsonSerializerOptions JsonOptions = new()
@@ -27,7 +27,8 @@ public static class SceneSerializer
         ArgumentException.ThrowIfNullOrWhiteSpace(json);
         var doc = JsonSerializer.Deserialize<SceneDocument>(json, JsonOptions)
                   ?? throw new InvalidOperationException("Failed to deserialize scene document.");
-        if (!string.Equals(doc.Format, "novolis.scene", StringComparison.Ordinal))
+        if (!string.Equals(doc.Format, SceneDocument.SceneFormat, StringComparison.Ordinal)
+            && !string.Equals(doc.Format, SceneDocument.StageFormat, StringComparison.Ordinal))
             throw new InvalidOperationException($"Unexpected format '{doc.Format}'.");
         SceneSchemaMigration.Apply(doc);
         return doc;

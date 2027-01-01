@@ -2,10 +2,13 @@ using System.Text.Json.Serialization;
 
 namespace Novolis.Modeling;
 
-/// <summary>Authoring document persisted as <c>.nov3djson</c>.</summary>
+/// <summary>Authoring document persisted as <c>.nov3djson</c> or a 4D <c>.stagejson</c>.</summary>
 public sealed class SceneDocument
 {
-    public string Format { get; set; } = "novolis.scene";
+    public const string SceneFormat = "novolis.scene";
+    public const string StageFormat = "novolis.stage";
+
+    public string Format { get; set; } = SceneFormat;
     public int SchemaVersion { get; set; } = 2;
     public string Name { get; set; } = "Untitled";
     public string? Generator { get; set; }
@@ -17,12 +20,17 @@ public sealed class SceneDocument
     public Guid? SelectionId { get; set; }
     public Dictionary<string, string>? Properties { get; set; }
     public List<SceneCadLink>? CadLinks { get; set; }
+    public List<StageModel>? Models { get; set; }
+    public StageEnvironment? Environment { get; set; }
     public List<SceneTrack>? Tracks { get; set; }
     public float Duration { get; set; }
 
-    /// <summary>Runtime mesh-edit / display state (not written to .nov3djson).</summary>
+    /// <summary>Runtime mesh-edit / display state (not written to disk).</summary>
     [JsonIgnore]
     public MeshEditState Edit { get; } = new();
+
+    [JsonIgnore]
+    public bool IsStage => string.Equals(Format, StageFormat, StringComparison.Ordinal);
 
     public SceneNode? Find(Guid id) => Nodes.FirstOrDefault(n => n.Id == id);
 
@@ -84,6 +92,97 @@ public sealed class SceneDocument
         doc.Nodes.Add(camera);
         doc.ActiveCameraId = camera.Id;
         return doc;
+    }
+
+    /// <summary>Empty 4D stage: preview camera, Models / Cameras / Lights / Paths, sun and ambient.</summary>
+    public static SceneDocument CreateStage(string name = "Untitled")
+    {
+        var doc = new SceneDocument
+        {
+            Format = StageFormat,
+            SchemaVersion = SceneSchemaMigration.CurrentSchemaVersion,
+            Name = name,
+            CreatedAt = DateTimeOffset.UtcNow,
+            ModifiedAt = DateTimeOffset.UtcNow,
+            Environment = new StageEnvironment(),
+            Models = [],
+            Duration = 6f,
+        };
+        var root = new GroupNode { Name = "Stage" };
+        doc.Nodes.Add(root);
+        var models = StageFolders.EnsureFolder(doc, root.Id, StageFolders.Models);
+        var cameras = StageFolders.EnsureFolder(doc, root.Id, StageFolders.Cameras);
+        var lights = StageFolders.EnsureFolder(doc, root.Id, StageFolders.Lights);
+        StageFolders.EnsureFolder(doc, root.Id, StageFolders.Paths);
+        _ = models;
+
+        var camera = new CameraNode
+        {
+            Name = "Camera",
+            ParentId = cameras.Id,
+            Transform = new SceneTransform { Position = [8, 4, 10] },
+            Target = [0, 0, 0],
+        };
+        var sun = new LightNode
+        {
+            Name = "Sun",
+            ParentId = lights.Id,
+            LightKind = LightKind.Infinite,
+            Intensity = doc.Environment.SunIntensity,
+            Transform = new SceneTransform
+            {
+                Position =
+                [
+                    doc.Environment.SunDirection[0] * 40f,
+                    doc.Environment.SunDirection[1] * 40f,
+                    doc.Environment.SunDirection[2] * 40f,
+                ],
+                RotationDeg = [-50f, 25f, 0f],
+            },
+        };
+        doc.Nodes.Add(camera);
+        doc.Nodes.Add(sun);
+        doc.ActiveCameraId = camera.Id;
+        return doc;
+    }
+
+    /// <summary>Upgrade a mesh scene into a stage without dropping existing nodes.</summary>
+    public static SceneDocument EnsureStage(SceneDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        document.Format = StageFormat;
+        document.SchemaVersion = SceneSchemaMigration.CurrentSchemaVersion;
+        document.Environment ??= new StageEnvironment();
+        document.Models ??= [];
+        if (document.Roots().OfType<GroupNode>().FirstOrDefault() is null)
+            document.Nodes.Insert(0, new GroupNode { Name = "Stage" });
+        StageFolders.Apply(document);
+        if (document.ActiveCameraId is null)
+        {
+            var camera = document.Nodes.OfType<CameraNode>().FirstOrDefault();
+            if (camera is not null)
+                document.ActiveCameraId = camera.Id;
+        }
+
+        return document;
+    }
+
+    public StageModel? FindModel(Guid id) => Models?.FirstOrDefault(model => model.Id == id || model.GroupId == id);
+
+    public StageModel? FindModelForNode(Guid nodeId)
+    {
+        if (Models is null)
+            return null;
+        var node = Find(nodeId);
+        while (node is not null)
+        {
+            var match = Models.FirstOrDefault(model => model.GroupId == node.Id);
+            if (match is not null)
+                return match;
+            node = node.ParentId is { } parentId ? Find(parentId) : null;
+        }
+
+        return null;
     }
 
     public static SceneDocument CreatePrimitiveStage(string name = "Primitive Stage")

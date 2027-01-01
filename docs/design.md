@@ -29,8 +29,9 @@ flowchart LR
 ### `Novolis.Modeling.Scene`
 
 Owns the renderer-neutral scene document, hierarchy, transforms, mesh
-instances, materials, lights, cameras, staged evaluation, editing state, and
-`.nov3djson` serialization. Evaluation produces `Novolis.Math.Geometry`
+instances, materials, lights, cameras, staged evaluation, editing state,
+`.nov3djson` serialization, and the 4D `.stagejson` combination document
+(models, environment, animation). Evaluation produces `Novolis.Math.Geometry`
 values; it does not create GPU or renderer objects.
 
 ### `Novolis.Modeling.Import.Assimp`

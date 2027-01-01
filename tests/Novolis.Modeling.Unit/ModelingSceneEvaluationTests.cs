@@ -15,6 +15,13 @@ public sealed class ModelingSceneEvaluationTests
         await Assert.That(loaded.Name).IsEqualTo("Stage");
         await Assert.That(loaded.Format).IsEqualTo("novolis.scene");
 
+        var stage = SceneDocument.CreateStage("Dock");
+        var stageJson = SceneSerializer.Serialize(stage);
+        var loadedStage = SceneSerializer.Deserialize(stageJson);
+        await Assert.That(loadedStage.Format).IsEqualTo("novolis.stage");
+        await Assert.That(loadedStage.Nodes.OfType<GroupNode>().Any(group => group.Name == "Models")).IsTrue();
+        await Assert.That(loadedStage.Environment).IsNotNull();
+
         await Assert.ThrowsAsync<InvalidOperationException>(async () =>
         {
             await Task.Yield();
