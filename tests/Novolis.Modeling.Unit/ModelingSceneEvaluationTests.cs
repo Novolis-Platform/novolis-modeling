@@ -588,6 +588,47 @@ public sealed class ModelingSceneEvaluationTests
     }
 
     [Test]
+    public async Task SplineFollow_CameraLookAtTracksAMovingNode()
+    {
+        var doc = SceneDocument.CreateEmpty();
+        var root = doc.Roots().OfType<GroupNode>().First();
+        var path = new SplineNode
+        {
+            Name = "Path",
+            ParentId = root.Id,
+            Points = [[0, 4, 0], [0, 4, 20]],
+        };
+        var shipPath = new SplineNode
+        {
+            Name = "Ship",
+            ParentId = root.Id,
+            Points = [[8, 0, 0], [8, 0, 20]],
+        };
+        var ship = new GroupNode
+        {
+            Name = "Ship",
+            ParentId = root.Id,
+            FollowSplineId = shipPath.Id,
+            FollowOffset = 1f,
+            FollowAlign = true,
+        };
+        var camera = doc.Nodes.OfType<CameraNode>().First();
+        camera.FollowSplineId = path.Id;
+        camera.FollowOffset = 0.25f;
+        camera.FollowAlign = false;
+        camera.FollowLookAtId = ship.Id;
+        doc.Nodes.Add(path);
+        doc.Nodes.Add(shipPath);
+        doc.Nodes.Add(ship);
+
+        var eval = new SceneEvaluator();
+        eval.Bind(doc);
+        _ = eval.Cache;
+        await Assert.That(camera.Target[0]).IsEqualTo(8f).Within(0.01f);
+        await Assert.That(camera.Target[2]).IsEqualTo(20f).Within(0.01f);
+    }
+
+    [Test]
     public async Task StageProgram_CutsMulticamAndKeepsRailMoving()
     {
         var stage = SceneDocument.CreateStage("Dock");
@@ -663,8 +704,9 @@ public sealed class ModelingSceneEvaluationTests
         var red = Enumerable.Repeat((byte)255, 4 * 4 * 4).Select((value, index) => index % 4 == 0 ? value : (byte)0).ToArray();
         var blue = Enumerable.Repeat((byte)255, 4 * 4 * 4).Select((value, index) => index % 4 == 2 ? value : (byte)0).ToArray();
         var composed = StageProgramResolver.Composite([red, blue], [(4, 4), (4, 4)], 8, 6, StageProgramResolver.Stack);
-        await Assert.That(composed[0]).IsEqualTo((byte)255);
-        await Assert.That(composed[(4 * 8) * 4 + 2]).IsEqualTo((byte)255);
+        await Assert.That(composed[0]).IsEqualTo((byte)0);
+        await Assert.That(composed[2 * 4]).IsEqualTo((byte)255);
+        await Assert.That(composed[(3 * 8 + 2) * 4 + 2]).IsEqualTo((byte)255);
     }
 
     [Test]
@@ -720,6 +762,13 @@ public sealed class ModelingSceneEvaluationTests
         var cold = new List<SceneParticle>();
         SceneParticleField.Evaluate(stage, eval.Worlds, 1.25f, cold);
         await Assert.That(cold.Count).IsEqualTo(0);
+
+        emitter.Intensity = 1f;
+        emitter.Scale = 0.22f;
+        var small = new List<SceneParticle>();
+        SceneParticleField.Evaluate(stage, eval.Worlds, 1.25f, small);
+        await Assert.That(small.Count).IsGreaterThan(8);
+        await Assert.That(small[0].Size).IsLessThan(first[0].Size);
     }
 
     [Test]

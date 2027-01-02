@@ -23,6 +23,22 @@ public static class SceneSplineFollow
 
             Place(document, worlds, node, position, tangent);
         }
+
+        AimLookAtCameras(document);
+    }
+
+    static void AimLookAtCameras(SceneDocument document)
+    {
+        var worlds = SceneEvaluator.BuildWorldMatrices(document);
+        foreach (var camera in document.Nodes.OfType<CameraNode>())
+        {
+            if (camera.FollowLookAtId is not { } lookAtId)
+                continue;
+            if (!worlds.TryGetValue(lookAtId, out var world))
+                continue;
+            var target = Vector3.Transform(Vector3.Zero, world);
+            camera.Target = [target.X, target.Y, target.Z];
+        }
     }
 
     static void Place(

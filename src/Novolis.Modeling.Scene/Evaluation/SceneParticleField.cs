@@ -48,20 +48,21 @@ public static class SceneParticleField
         List<SceneParticle> destination)
     {
         var intensity = System.Math.Clamp(emitter.Intensity, 0f, 4f);
+        var scale = System.Math.Clamp(emitter.Scale <= 0f ? 1f : emitter.Scale, 0.08f, 4f);
         if (emitter.EmitterKind == EmitterKind.Glow)
         {
-            Spray(emitter, origin, direction, time, destination, 14, 0.85f, 0.35f, 0.18f, 0.55f, 1.15f,
+            Spray(emitter, origin, direction, time, destination, 14, 0.85f, 0.35f * scale, 0.18f, 0.55f * scale, 1.15f * scale,
                 new Vector3(1f, 0.72f, 0.28f), new Vector3(1f, 0.38f, 0.08f), 0.55f * intensity, 11);
             return;
         }
 
-        destination.Add(new SceneParticle(origin, 1.15f * intensity, new Vector3(1f, 0.92f, 0.72f), 0.95f * intensity));
-        destination.Add(new SceneParticle(origin + direction * 0.35f, 1.55f * intensity, new Vector3(1f, 0.55f, 0.18f), 0.55f * intensity));
-        Spray(emitter, origin, direction, time, destination, 42, 0.22f, 9f, 0.1f, 0.7f, 0.35f,
+        destination.Add(new SceneParticle(origin, 1.15f * intensity * scale, new Vector3(1f, 0.92f, 0.72f), 0.95f * intensity));
+        destination.Add(new SceneParticle(origin + direction * (0.35f * scale), 1.55f * intensity * scale, new Vector3(1f, 0.55f, 0.18f), 0.55f * intensity));
+        Spray(emitter, origin, direction, time, destination, 42, 0.22f, 9f * scale, 0.1f, 0.7f * scale, 0.35f * scale,
             new Vector3(1f, 0.98f, 0.9f), new Vector3(0.45f, 0.75f, 1f), 1.15f * intensity, 3);
-        Spray(emitter, origin, direction, time, destination, 34, 0.78f, 16f, 0.2f, 0.85f, 2.4f,
+        Spray(emitter, origin, direction, time, destination, 34, 0.78f, 16f * scale, 0.2f, 0.85f * scale, 2.4f * scale,
             new Vector3(1f, 0.58f, 0.16f), new Vector3(0.25f, 0.48f, 1f), 0.95f * intensity, 7);
-        Spray(emitter, origin, direction, time, destination, 18, 0.48f, 22f, 0.3f, 0.12f, 0.06f,
+        Spray(emitter, origin, direction, time, destination, 18, 0.48f, 22f * scale, 0.3f, 0.12f * scale, 0.06f * scale,
             new Vector3(1f, 0.88f, 0.42f), new Vector3(1f, 0.32f, 0.06f), 0.9f * intensity, 19);
     }
 

@@ -131,18 +131,24 @@ public static class StageProgramResolver
         if (srcWidth <= 0 || srcHeight <= 0 || src.Length < srcWidth * srcHeight * 4)
             return;
 
-        for (var y = 0; y < tile.Height; y++)
+        var scale = System.Math.Min(tile.Width / (double)srcWidth, tile.Height / (double)srcHeight);
+        var drawW = System.Math.Max(1, (int)System.Math.Round(srcWidth * scale));
+        var drawH = System.Math.Max(1, (int)System.Math.Round(srcHeight * scale));
+        var originX = tile.X + (tile.Width - drawW) / 2;
+        var originY = tile.Y + (tile.Height - drawH) / 2;
+
+        for (var y = 0; y < drawH; y++)
         {
-            var destY = tile.Y + y;
+            var destY = originY + y;
             if ((uint)destY >= (uint)destHeight)
                 continue;
-            var srcY = System.Math.Min(srcHeight - 1, y * srcHeight / tile.Height);
-            for (var x = 0; x < tile.Width; x++)
+            var srcY = System.Math.Min(srcHeight - 1, y * srcHeight / drawH);
+            for (var x = 0; x < drawW; x++)
             {
-                var destX = tile.X + x;
+                var destX = originX + x;
                 if ((uint)destX >= (uint)destWidth)
                     continue;
-                var srcX = System.Math.Min(srcWidth - 1, x * srcWidth / tile.Width);
+                var srcX = System.Math.Min(srcWidth - 1, x * srcWidth / drawW);
                 var si = (srcY * srcWidth + srcX) * 4;
                 var di = (destY * destWidth + destX) * 4;
                 dest[di] = src[si];
