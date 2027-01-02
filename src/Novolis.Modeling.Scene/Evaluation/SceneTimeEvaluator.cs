@@ -30,7 +30,8 @@ public static class SceneTimeEvaluator
         {
             impact |= track.Channel.Trim().ToLowerInvariant() switch
             {
-                "visible" or "state" => SceneTimeImpact.Mesh,
+                "visible" => SceneTimeImpact.Mesh,
+                "state" => SceneTimeImpact.None,
                 "intensity" or "fov" or "roughness" => SceneTimeImpact.Look,
                 "position" or "rotation" or "follow" => SceneTimeImpact.World,
                 _ => SceneTimeImpact.World,

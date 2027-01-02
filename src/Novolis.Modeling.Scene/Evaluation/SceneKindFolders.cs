@@ -21,6 +21,7 @@ public static class SceneKindFolders
         Folderize(document, root.Id, "Materials", node => node is MaterialNode);
         Folderize(document, root.Id, "Lights", node => node is LightNode);
         Folderize(document, root.Id, "Cameras", node => node is CameraNode);
+        document.InvalidateLookups();
     }
 
     private static void Folderize(SceneDocument document, Guid rootId, string name, Func<SceneNode, bool> match)

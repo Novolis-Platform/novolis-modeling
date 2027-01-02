@@ -52,6 +52,52 @@ public sealed class ModelingSceneEvaluationTests
         var camId = look.ActiveCameraId!.Value;
         await Assert.That(look.TryRemove(camId)).IsTrue();
         await Assert.That(look.ActiveCameraId).IsNull();
+        await Assert.That(look.Find(camId)).IsNull();
+    }
+
+    [Test]
+    public async Task SceneDocument_FindAndChildrenUseLookupsAfterReparent()
+    {
+        var doc = SceneDocument.CreateStage("Lookup");
+        var root = doc.Roots().OfType<GroupNode>().First();
+        var cameras = doc.ChildrenOf(root.Id).OfType<GroupNode>().First(group => group.Name == "Cameras");
+        var camera = doc.Nodes.OfType<CameraNode>().First();
+        await Assert.That(doc.Find(camera.Id)).IsEqualTo(camera);
+        await Assert.That(doc.ChildrenOf(cameras.Id).Any(node => node.Id == camera.Id)).IsTrue();
+
+        camera.ParentId = root.Id;
+        doc.InvalidateLookups();
+        await Assert.That(doc.ChildrenOf(root.Id).Any(node => node.Id == camera.Id)).IsTrue();
+        await Assert.That(doc.ChildrenOf(cameras.Id).Any(node => node.Id == camera.Id)).IsFalse();
+    }
+
+    [Test]
+    public async Task MeshBounds_TransformUsesWorldCorners()
+    {
+        var bounds = new MeshBounds(new Vector3(-1, -2, -3), new Vector3(1, 2, 3));
+        var world = Matrix4x4.CreateTranslation(10, 0, 0);
+        var transformed = bounds.Transform(world);
+        await Assert.That(transformed.Min.X).IsEqualTo(9);
+        await Assert.That(transformed.Max.X).IsEqualTo(11);
+        await Assert.That(transformed.Center.X).IsEqualTo(10);
+    }
+
+    [Test]
+    public async Task SceneTimeEvaluator_StateTracksDoNotForceMeshRebuild()
+    {
+        var stage = SceneDocument.CreateStage("State");
+        var camera = stage.Nodes.OfType<CameraNode>().First();
+        stage.Tracks =
+        [
+            new SceneTrack
+            {
+                NodeId = camera.Id,
+                Channel = "state",
+                StateId = "hatch.fore",
+                Keys = [new SceneKeyframe { Time = 0, Scalar = 0 }, new SceneKeyframe { Time = 1, Scalar = 1 }],
+            },
+        ];
+        await Assert.That(SceneTimeEvaluator.Classify(stage).HasFlag(SceneTimeImpact.Mesh)).IsFalse();
     }
 
     [Test]

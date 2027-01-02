@@ -43,6 +43,8 @@ public static class StageFolders
             if (document.Find(model.GroupId) is { } group)
                 group.ParentId = models.Id;
         }
+
+        document.InvalidateLookups();
     }
 
     public static GroupNode EnsureFolder(SceneDocument document, Guid rootId, string name)

@@ -35,10 +35,73 @@ public sealed class SceneDocument
     [JsonIgnore]
     public bool IsStage => string.Equals(Format, StageFormat, StringComparison.Ordinal);
 
-    public SceneNode? Find(Guid id) => Nodes.FirstOrDefault(n => n.Id == id);
+    [JsonIgnore]
+    private Dictionary<Guid, SceneNode>? _nodesById;
 
-    public IEnumerable<SceneNode> ChildrenOf(Guid? parentId) =>
-        Nodes.Where(n => n.ParentId == parentId);
+    [JsonIgnore]
+    private Dictionary<Guid, List<SceneNode>>? _childrenByParent;
+
+    [JsonIgnore]
+    private List<SceneNode>? _roots;
+
+    [JsonIgnore]
+    private int _lookupCount = -1;
+
+    /// <summary>Drops cached id and parent maps after nodes are added, removed, or reparented.</summary>
+    public void InvalidateLookups()
+    {
+        _nodesById = null;
+        _childrenByParent = null;
+        _roots = null;
+        _lookupCount = -1;
+    }
+
+    public SceneNode? Find(Guid id)
+    {
+        EnsureLookups();
+        return _nodesById!.TryGetValue(id, out var node) ? node : null;
+    }
+
+    public IEnumerable<SceneNode> ChildrenOf(Guid? parentId)
+    {
+        EnsureLookups();
+        if (parentId is null)
+            return _roots!;
+        return _childrenByParent!.TryGetValue(parentId.Value, out var children) ? children : [];
+    }
+
+    private void EnsureLookups()
+    {
+        if (_nodesById is not null && _lookupCount == Nodes.Count)
+            return;
+
+        var byId = new Dictionary<Guid, SceneNode>(Nodes.Count);
+        var children = new Dictionary<Guid, List<SceneNode>>();
+        var roots = new List<SceneNode>();
+        foreach (var node in Nodes)
+        {
+            byId[node.Id] = node;
+            if (node.ParentId is { } parentId)
+            {
+                if (!children.TryGetValue(parentId, out var list))
+                {
+                    list = [];
+                    children[parentId] = list;
+                }
+
+                list.Add(node);
+            }
+            else
+            {
+                roots.Add(node);
+            }
+        }
+
+        _nodesById = byId;
+        _childrenByParent = children;
+        _roots = roots;
+        _lookupCount = Nodes.Count;
+    }
 
     /// <summary>True when this node and every ancestor are visible.</summary>
     public bool IsEffectivelyVisible(SceneNode node)
@@ -72,6 +135,7 @@ public sealed class SceneDocument
             SelectionId = null;
         if (ActiveCameraId == id)
             ActiveCameraId = null;
+        InvalidateLookups();
         return true;
     }
 
