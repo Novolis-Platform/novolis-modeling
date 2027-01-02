@@ -140,6 +140,9 @@ public static class SceneTimeEvaluator
             case "intensity" when node is LightNode light && key.Scalar is float intensity:
                 light.Intensity = intensity;
                 break;
+            case "intensity" when node is EmitterNode emitter && key.Scalar is float burn:
+                emitter.Intensity = burn;
+                break;
             case "fov" when node is CameraNode camera && key.Scalar is float fov:
                 camera.FovDeg = fov;
                 break;

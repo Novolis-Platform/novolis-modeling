@@ -14,6 +14,7 @@ namespace Novolis.Modeling;
 [JsonDerivedType(typeof(NullNode), "null")]
 [JsonDerivedType(typeof(EffectorNode), "effector")]
 [JsonDerivedType(typeof(SplineNode), "spline")]
+[JsonDerivedType(typeof(EmitterNode), "emitter")]
 public abstract class SceneNode
 {
     public Guid Id { get; set; } = Guid.NewGuid();

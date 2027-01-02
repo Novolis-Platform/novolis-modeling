@@ -1,12 +1,13 @@
 namespace Novolis.Modeling;
 
-/// <summary>Keeps a stage Object Manager in Models / Cameras / Lights / Paths folders.</summary>
+/// <summary>Keeps a stage Object Manager in Models / Cameras / Lights / Paths / Effects folders.</summary>
 public static class StageFolders
 {
     public const string Models = "Models";
     public const string Cameras = "Cameras";
     public const string Lights = "Lights";
     public const string Paths = "Paths";
+    public const string Effects = "Effects";
 
     public static void Apply(SceneDocument document)
     {
@@ -19,6 +20,7 @@ public static class StageFolders
         var cameras = EnsureFolder(document, root.Id, Cameras);
         var lights = EnsureFolder(document, root.Id, Lights);
         var paths = EnsureFolder(document, root.Id, Paths);
+        var effects = EnsureFolder(document, root.Id, Effects);
         var modelGroups = ModelGroupIds(document);
 
         foreach (var node in document.Nodes)
@@ -37,6 +39,9 @@ public static class StageFolders
 
         foreach (var spline in document.Nodes.OfType<SplineNode>().Where(node => IsStageLevel(document, node, root.Id, paths.Id, modelGroups)))
             spline.ParentId = paths.Id;
+
+        foreach (var emitter in document.Nodes.OfType<EmitterNode>().Where(node => IsStageLevel(document, node, root.Id, effects.Id, modelGroups)))
+            emitter.ParentId = effects.Id;
 
         foreach (var model in document.Models ?? [])
         {

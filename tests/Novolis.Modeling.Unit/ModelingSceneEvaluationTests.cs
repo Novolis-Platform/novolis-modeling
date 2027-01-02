@@ -666,4 +666,71 @@ public sealed class ModelingSceneEvaluationTests
         await Assert.That(composed[0]).IsEqualTo((byte)255);
         await Assert.That(composed[(4 * 8) * 4 + 2]).IsEqualTo((byte)255);
     }
+
+    [Test]
+    public async Task ParticleField_EngineBurnIsSeekStableAndFollowsTheParent()
+    {
+        var stage = SceneDocument.CreateStage("Burn");
+        var ship = new GroupNode { Name = "Ship", ParentId = stage.Nodes.OfType<GroupNode>().First(group => group.Name == "Models").Id };
+        stage.Nodes.Add(ship);
+        var emitter = new EmitterNode
+        {
+            Name = "Port Burn",
+            ParentId = ship.Id,
+            EmitterKind = EmitterKind.EngineBurn,
+            Intensity = 1f,
+            Transform = new SceneTransform { Position = [0f, 0f, -12f] },
+        };
+        stage.Nodes.Add(emitter);
+        stage.Tracks =
+        [
+            new SceneTrack
+            {
+                NodeId = emitter.Id,
+                Channel = "intensity",
+                Keys =
+                [
+                    new SceneKeyframe { Time = 0f, Scalar = 0.2f },
+                    new SceneKeyframe { Time = 2f, Scalar = 1f },
+                ],
+            },
+        ];
+
+        SceneTimeEvaluator.Evaluate(stage, 1f);
+        await Assert.That(emitter.Intensity).IsGreaterThan(0.2f);
+        await Assert.That(emitter.Intensity).IsLessThan(1f);
+
+        var eval = new SceneEvaluator();
+        eval.Bind(stage);
+        var first = new List<SceneParticle>();
+        SceneParticleField.Evaluate(stage, eval.Worlds, 1.25f, first);
+        var second = new List<SceneParticle>();
+        SceneParticleField.Evaluate(stage, eval.Worlds, 1.25f, second);
+        await Assert.That(first.Count).IsGreaterThan(8);
+        await Assert.That(second.Count).IsEqualTo(first.Count);
+        await Assert.That(second[0].Position).IsEqualTo(first[0].Position);
+
+        ship.Transform.Position = [10f, 0f, 0f];
+        eval.InvalidateWorlds();
+        var moved = new List<SceneParticle>();
+        SceneParticleField.Evaluate(stage, eval.Worlds, 1.25f, moved);
+        await Assert.That(moved[0].Position.X).IsGreaterThan(first[0].Position.X + 5f);
+
+        emitter.Intensity = 0f;
+        var cold = new List<SceneParticle>();
+        SceneParticleField.Evaluate(stage, eval.Worlds, 1.25f, cold);
+        await Assert.That(cold.Count).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task StageFolders_KeepLooseEmittersInEffects()
+    {
+        var stage = SceneDocument.CreateStage("Fx");
+        var emitter = new EmitterNode { Name = "Loose Glow", EmitterKind = EmitterKind.Glow };
+        stage.Nodes.Add(emitter);
+        StageFolders.Apply(stage);
+        var effects = stage.Nodes.OfType<GroupNode>().First(group => group.Name == StageFolders.Effects);
+        await Assert.That(emitter.ParentId).IsEqualTo(effects.Id);
+        await Assert.That(stage.Nodes.OfType<GroupNode>().Any(group => group.Name == "Models")).IsTrue();
+    }
 }

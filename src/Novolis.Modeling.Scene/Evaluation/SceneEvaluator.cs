@@ -25,6 +25,16 @@ public sealed class SceneEvaluator
 
     public LookCache Cache => EnsureBuilt();
 
+    /// <summary>World matrices from the last evaluation.</summary>
+    public IReadOnlyDictionary<Guid, Matrix4x4> Worlds
+    {
+        get
+        {
+            EnsureBuilt();
+            return _worlds;
+        }
+    }
+
     /// <summary>Advances when mesh topology or tessellation changes.</summary>
     public int MeshGeneration => _meshGeneration;
 

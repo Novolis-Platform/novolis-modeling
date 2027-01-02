@@ -161,7 +161,7 @@ public sealed class SceneDocument
         return doc;
     }
 
-    /// <summary>Empty 4D stage: preview camera, Models / Cameras / Lights / Paths, sun and ambient.</summary>
+    /// <summary>Empty 4D stage: preview camera, Models / Cameras / Lights / Paths / Effects, sun and ambient.</summary>
     public static SceneDocument CreateStage(string name = "Untitled")
     {
         var doc = new SceneDocument
@@ -182,6 +182,7 @@ public sealed class SceneDocument
         var cameras = StageFolders.EnsureFolder(doc, root.Id, StageFolders.Cameras);
         var lights = StageFolders.EnsureFolder(doc, root.Id, StageFolders.Lights);
         StageFolders.EnsureFolder(doc, root.Id, StageFolders.Paths);
+        StageFolders.EnsureFolder(doc, root.Id, StageFolders.Effects);
         _ = models;
 
         var camera = new CameraNode
