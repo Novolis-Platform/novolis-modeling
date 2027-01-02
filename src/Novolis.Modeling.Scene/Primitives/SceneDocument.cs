@@ -171,7 +171,7 @@ public sealed class SceneDocument
             Name = name,
             CreatedAt = DateTimeOffset.UtcNow,
             ModifiedAt = DateTimeOffset.UtcNow,
-            Environment = new StageEnvironment(),
+            Environment = new StageEnvironment { Skybox = StageSkybox.Space },
             Models = [],
             Program = new StageProgram(),
             Duration = 6f,
@@ -221,6 +221,8 @@ public sealed class SceneDocument
         document.Format = StageFormat;
         document.SchemaVersion = SceneSchemaMigration.CurrentSchemaVersion;
         document.Environment ??= new StageEnvironment();
+        if (string.IsNullOrWhiteSpace(document.Environment.Skybox))
+            document.Environment.Skybox = StageSkybox.Space;
         document.Models ??= [];
         document.Program ??= new StageProgram();
         if (document.Roots().OfType<GroupNode>().FirstOrDefault() is null)

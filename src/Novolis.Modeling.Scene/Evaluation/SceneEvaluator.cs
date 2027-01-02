@@ -51,6 +51,29 @@ public sealed class SceneEvaluator
         InvalidateAll();
     }
 
+    /// <summary>Builds the mesh cache on the calling thread.</summary>
+    public void Warm() => _ = Cache;
+
+    /// <summary>Installs a cache that was already warmed for the same document.</summary>
+    public void Adopt(SceneEvaluator source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        _document = source._document;
+        _cache = source._cache;
+        _meshGeneration = source._meshGeneration;
+        _lookGeneration = source._lookGeneration;
+        _worldGeneration = source._worldGeneration;
+        _builtMeshGeneration = source._builtMeshGeneration;
+        _builtLookGeneration = source._builtLookGeneration;
+        _builtWorldGeneration = source._builtWorldGeneration;
+        _worlds = source._worlds;
+        _meshNodes = source._meshNodes;
+        _evaluatedMeshes = source._evaluatedMeshes;
+        _lights = source._lights;
+        _cameras = source._cameras;
+        _materials = source._materials;
+    }
+
     public void InvalidateMesh() => _meshGeneration++;
 
     public void InvalidateLook() => _lookGeneration++;
