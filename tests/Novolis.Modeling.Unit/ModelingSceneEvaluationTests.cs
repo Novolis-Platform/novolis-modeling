@@ -550,6 +550,44 @@ public sealed class ModelingSceneEvaluationTests
     }
 
     [Test]
+    public async Task SplineFollow_RailBanksTheNodeTowardTheSecondSpline()
+    {
+        var doc = SceneDocument.CreateEmpty();
+        var root = doc.Roots().OfType<GroupNode>().First();
+        var path = new SplineNode
+        {
+            Name = "Path",
+            ParentId = root.Id,
+            Points = [[0, 0, 0], [10, 0, 0]],
+        };
+        var rail = new SplineNode
+        {
+            Name = "Rail",
+            ParentId = root.Id,
+            Points = [[0, 0, -4], [10, 0, -4]],
+        };
+        var mesh = new MeshNode
+        {
+            Name = "Follower",
+            ParentId = root.Id,
+            Primitive = MeshPrimitiveKind.Box,
+            FollowSplineId = path.Id,
+            FollowRailSplineId = rail.Id,
+            FollowOffset = 0.5f,
+            FollowAlign = true,
+        };
+        doc.Nodes.Add(path);
+        doc.Nodes.Add(rail);
+        doc.Nodes.Add(mesh);
+
+        var eval = new SceneEvaluator();
+        eval.Bind(doc);
+        _ = eval.Cache;
+        await Assert.That(mesh.Transform.Position[0]).IsEqualTo(5f).Within(0.01f);
+        await Assert.That(System.Math.Abs(mesh.Transform.RotationDeg[2])).IsGreaterThan(45f);
+    }
+
+    [Test]
     public async Task StageProgram_CutsMulticamAndKeepsRailMoving()
     {
         var stage = SceneDocument.CreateStage("Dock");

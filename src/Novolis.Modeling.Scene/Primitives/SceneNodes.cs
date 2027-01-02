@@ -30,4 +30,10 @@ public abstract class SceneNode
 
     /// <summary>When true, rotate the node to the spline tangent.</summary>
     public bool FollowAlign { get; set; } = true;
+
+    /// <summary>
+    /// Optional second spline. Sampled at the same follow offset, it banks the
+    /// node toward the rail the way Cinema 4D Align to Spline uses a rail.
+    /// </summary>
+    public Guid? FollowRailSplineId { get; set; }
 }
